@@ -59,11 +59,30 @@ export interface Signal {
   reason?: string;
 }
 
-/** Volitelný indikátorový overlay, který chce strategie vykreslit do grafu. */
+/** Referenční vodorovná linka v separátním pane (např. RSI 30 / 70). */
+export interface ReferenceLine {
+  value: number;
+  color?: string;
+  label?: string;
+}
+
+/**
+ * Volitelný indikátorový overlay, který chce strategie vykreslit do grafu.
+ * `pane` určuje, kam se má série vykreslit:
+ *   - 'main'  → překryv nad svíčkami (default — SMA, Bollinger Bands)
+ *   - 'rsi'   → samostatný pane pod hlavním grafem se škálou 0–100
+ *   - 'macd'  → samostatný pane pro MACD (line + signal + histogram)
+ */
 export interface IndicatorSeries {
   name: string;
   color: string;
   data: { time: number; value: number }[];
+  /** Default 'main'. */
+  pane?: "main" | "rsi" | "macd";
+  /** Default 'line'. Použít 'histogram' pro MACD histogram. */
+  seriesType?: "line" | "histogram";
+  /** Horizontální referenční linky v pane (jen pro RSI/MACD pane). */
+  refLines?: ReferenceLine[];
 }
 
 /**

@@ -2,16 +2,9 @@ import { create } from "zustand";
 import { fetchCandles } from "@/lib/binanceApi";
 import { runBacktest, type BacktestResult } from "@/lib/backtest";
 import { computeMetrics, periodsPerYearForInterval, type Metrics } from "@/lib/metrics";
-import {
-  DEFAULT_STRATEGY_ID,
-  getStrategyById,
-} from "@/lib/strategies";
+import { DEFAULT_STRATEGY_ID, getStrategyById } from "@/lib/strategies";
 import { getDefaultParams, type Candle, type Signal } from "@/lib/strategies/types";
-import {
-  rangeToTimestamps,
-  validateCustomRange,
-  type DateRange,
-} from "@/lib/dateRange";
+import { rangeToTimestamps, validateCustomRange, type DateRange } from "@/lib/dateRange";
 
 /** Stav paginace — kolikátá dávka se právě stahuje. */
 export interface BacktestProgress {
@@ -52,6 +45,7 @@ interface BacktestState {
   setCandleLimit: (limit: number) => void;
   setStrategyId: (id: string) => void;
   setParameter: (name: string, value: number | string) => void;
+  setParameters: (next: Record<string, number | string>) => void;
   setDateRange: (partial: Partial<DateRange>) => void;
   resetParameters: () => void;
   runBacktestAction: () => Promise<void>;
@@ -107,6 +101,11 @@ export const useBacktestStore = create<BacktestState>((set, get) => ({
       parameters: { ...state.parameters, [name]: value },
     })),
 
+  setParameters: (next) =>
+    set((state) => ({
+      parameters: { ...state.parameters, ...next },
+    })),
+
   setDateRange: (partial) =>
     set((state) => ({
       dateRange: { ...state.dateRange, ...partial },
@@ -148,10 +147,7 @@ export const useBacktestStore = create<BacktestState>((set, get) => ({
 
     // Validace vlastního rozsahu — než vůbec sáhneme na API.
     if (dateRange.mode === "custom") {
-      const validationError = validateCustomRange(
-        dateRange.customFrom,
-        dateRange.customTo,
-      );
+      const validationError = validateCustomRange(dateRange.customFrom, dateRange.customTo);
       if (validationError) {
         set({ error: validationError, loading: false });
         return;

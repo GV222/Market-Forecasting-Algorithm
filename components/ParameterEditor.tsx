@@ -1,7 +1,17 @@
 "use client";
 
+import { useMemo } from "react";
+import { Sparkles, Check } from "lucide-react";
+
 import { useBacktestStore } from "@/lib/store";
 import { getStrategyById } from "@/lib/strategies";
+import {
+  candleCountForRange,
+  paramsMatchSuggestion,
+  suggestParams,
+} from "@/lib/strategies/suggestParams";
+import { rangeToTimestamps } from "@/lib/dateRange";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,14 +24,35 @@ import {
 
 /**
  * Dynamicky vykreslí inputy pro parametry vybrané strategie podle
- * `strategy.parameters` schématu. UI tak nemusí o jednotlivých strategiích vědět.
+ * `strategy.parameters` schématu. Pod inputy nabízí tlačítko pro inteligentní
+ * návrh parametrů podle délky vybraného backtestu.
  */
 export function ParameterEditor() {
   const strategyId = useBacktestStore((s) => s.strategyId);
   const parameters = useBacktestStore((s) => s.parameters);
   const setParameter = useBacktestStore((s) => s.setParameter);
+  const setParameters = useBacktestStore((s) => s.setParameters);
+  const dateRange = useBacktestStore((s) => s.dateRange);
+  const interval = useBacktestStore((s) => s.interval);
 
   const strategy = getStrategyById(strategyId);
+
+  // Spočítáme očekávaný počet svíček pro aktuální rozsah + interval.
+  const candleCount = useMemo(() => {
+    const { startTime, endTime } = rangeToTimestamps(dateRange);
+    return candleCountForRange(startTime, endTime, interval);
+  }, [dateRange, interval]);
+
+  const suggestion = useMemo(
+    () => suggestParams(strategyId, candleCount),
+    [strategyId, candleCount],
+  );
+
+  const isOptimal = useMemo(
+    () => paramsMatchSuggestion(parameters, suggestion),
+    [parameters, suggestion],
+  );
+
   if (!strategy || strategy.parameters.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -29,6 +60,8 @@ export function ParameterEditor() {
       </p>
     );
   }
+
+  const hasSuggestion = Object.keys(suggestion).length > 0;
 
   return (
     <div className="space-y-3">
@@ -64,7 +97,6 @@ export function ParameterEditor() {
           );
         }
 
-        // Numeric input
         return (
           <div key={param.name} className="space-y-1.5">
             <Label htmlFor={inputId} className="text-xs">
@@ -90,6 +122,32 @@ export function ParameterEditor() {
           </div>
         );
       })}
+
+      {hasSuggestion && strategy.implemented && (
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full gap-2"
+            onClick={() => setParameters(suggestion)}
+            title="Navrhne parametry vhodné pro délku vybraného backtestu. Krátké období = citlivější parametry, dlouhé = stabilnější."
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Navrhnout pro vybrané období
+          </Button>
+          {isOptimal ? (
+            <p className="flex items-center gap-1.5 text-[11px] text-emerald-500">
+              <Check className="h-3 w-3" />
+              Optimální pro tento rozsah ({candleCount.toLocaleString("cs-CZ")} svíček)
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">
+              Pro {candleCount.toLocaleString("cs-CZ")} svíček doporučujeme jiné hodnoty.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
